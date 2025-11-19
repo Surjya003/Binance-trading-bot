@@ -14,6 +14,10 @@ from dotenv import load_dotenv
 from binance.client import Client
 from binance.exceptions import BinanceAPIException
 
+# Import our custom utilities
+from utils.logger import setup_logger, log_order_action, log_error
+from utils.errors import handle_binance_exception, format_error_message, InvalidSymbolError, InvalidQuantityError, InvalidSideError
+
 # Load environment variables
 load_dotenv()
 
@@ -22,8 +26,7 @@ api_key = os.getenv('BINANCE_API_KEY')
 api_secret = os.getenv('BINANCE_API_SECRET')
 
 # Configure logging
-logging.basicConfig(filename='bot.log', level=logging.INFO, 
-                    format='%(asctime)s - %(levelname)s - %(message)s')
+logger = setup_logger('market_orders', 'bot.log')
 
 def validate_symbol(symbol):
     """
@@ -91,15 +94,24 @@ def place_market_order(symbol, quantity, side):
     """
     # Validate inputs
     if not validate_symbol(symbol):
-        raise ValueError(f"Invalid symbol: {symbol}")
+        error = InvalidSymbolError(f"Invalid symbol: {symbol}")
+        log_error(logger, error, "place_market_order validation")
+        raise error
     
     if not validate_quantity(quantity):
-        raise ValueError(f"Invalid quantity: {quantity}")
+        error = InvalidQuantityError(f"Invalid quantity: {quantity}")
+        log_error(logger, error, "place_market_order validation")
+        raise error
         
     if not validate_side(side):
-        raise ValueError(f"Invalid side: {side}")
+        error = InvalidSideError(f"Invalid side: {side}")
+        log_error(logger, error, "place_market_order validation")
+        raise error
     
     try:
+        # Log the action
+        log_order_action(logger, "PLACE_MARKET_ORDER", symbol, quantity, side)
+        
         # Initialize Binance client
         client = Client(api_key, api_secret)
         
@@ -111,14 +123,15 @@ def place_market_order(symbol, quantity, side):
             quantity=float(quantity)
         )
         
-        logging.info(f"Market order placed: {order}")
+        logger.info(f"Market order placed successfully: {order}")
         return order
         
     except BinanceAPIException as e:
-        logging.error(f"Binance API error: {e}")
-        raise
+        custom_error = handle_binance_exception(e)
+        log_error(logger, custom_error, "place_market_order API call")
+        raise custom_error
     except Exception as e:
-        logging.error(f"Unexpected error: {e}")
+        log_error(logger, e, "place_market_order unexpected error")
         raise
 
 def get_market_price(symbol):
@@ -133,9 +146,14 @@ def get_market_price(symbol):
     """
     # Validate inputs
     if not validate_symbol(symbol):
-        raise ValueError(f"Invalid symbol: {symbol}")
+        error = InvalidSymbolError(f"Invalid symbol: {symbol}")
+        log_error(logger, error, "get_market_price validation")
+        raise error
     
     try:
+        # Log the action
+        logger.info(f"Getting market price for {symbol}")
+        
         # Initialize Binance client
         client = Client(api_key, api_secret)
         
@@ -143,14 +161,15 @@ def get_market_price(symbol):
         ticker = client.futures_symbol_ticker(symbol=symbol)
         price = float(ticker['price'])
         
-        logging.info(f"Market price for {symbol}: {price}")
+        logger.info(f"Market price for {symbol}: {price}")
         return price
         
     except BinanceAPIException as e:
-        logging.error(f"Binance API error: {e}")
-        raise
+        custom_error = handle_binance_exception(e)
+        log_error(logger, custom_error, "get_market_price API call")
+        raise custom_error
     except Exception as e:
-        logging.error(f"Unexpected error: {e}")
+        log_error(logger, e, "get_market_price unexpected error")
         raise
 
 def main():
@@ -169,7 +188,9 @@ def main():
         result = place_market_order(symbol, quantity, side)
         print(f"Order placed successfully: {result}")
     except Exception as e:
-        print(f"Error placing order: {e}")
+        error_msg = format_error_message(e)
+        print(f"Error placing order: {error_msg}")
+        logger.error(f"CLI error: {error_msg}")
         sys.exit(1)
 
 if __name__ == "__main__":

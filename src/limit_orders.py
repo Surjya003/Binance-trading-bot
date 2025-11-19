@@ -14,6 +14,10 @@ from dotenv import load_dotenv
 from binance.client import Client
 from binance.exceptions import BinanceAPIException
 
+# Import our custom utilities
+from utils.logger import setup_logger, log_order_action, log_error
+from utils.errors import handle_binance_exception, format_error_message, InvalidSymbolError, InvalidQuantityError, InvalidPriceError, InvalidSideError
+
 # Load environment variables
 load_dotenv()
 
@@ -22,8 +26,7 @@ api_key = os.getenv('BINANCE_API_KEY')
 api_secret = os.getenv('BINANCE_API_SECRET')
 
 # Configure logging
-logging.basicConfig(filename='bot.log', level=logging.INFO, 
-                    format='%(asctime)s - %(levelname)s - %(message)s')
+logger = setup_logger('limit_orders', 'bot.log')
 
 def validate_symbol(symbol):
     """
@@ -108,18 +111,29 @@ def place_limit_order(symbol, quantity, price, side):
     """
     # Validate inputs
     if not validate_symbol(symbol):
-        raise ValueError(f"Invalid symbol: {symbol}")
+        error = InvalidSymbolError(f"Invalid symbol: {symbol}")
+        log_error(logger, error, "place_limit_order validation")
+        raise error
     
     if not validate_quantity(quantity):
-        raise ValueError(f"Invalid quantity: {quantity}")
+        error = InvalidQuantityError(f"Invalid quantity: {quantity}")
+        log_error(logger, error, "place_limit_order validation")
+        raise error
         
     if not validate_price(price):
-        raise ValueError(f"Invalid price: {price}")
+        error = InvalidPriceError(f"Invalid price: {price}")
+        log_error(logger, error, "place_limit_order validation")
+        raise error
         
     if not validate_side(side):
-        raise ValueError(f"Invalid side: {side}")
+        error = InvalidSideError(f"Invalid side: {side}")
+        log_error(logger, error, "place_limit_order validation")
+        raise error
     
     try:
+        # Log the action
+        log_order_action(logger, "PLACE_LIMIT_ORDER", symbol, quantity, side, price=price)
+        
         # Initialize Binance client
         client = Client(api_key, api_secret)
         
@@ -133,14 +147,15 @@ def place_limit_order(symbol, quantity, price, side):
             timeInForce='GTC'  # Good Til Cancelled
         )
         
-        logging.info(f"Limit order placed: {order}")
+        logger.info(f"Limit order placed successfully: {order}")
         return order
         
     except BinanceAPIException as e:
-        logging.error(f"Binance API error: {e}")
-        raise
+        custom_error = handle_binance_exception(e)
+        log_error(logger, custom_error, "place_limit_order API call")
+        raise custom_error
     except Exception as e:
-        logging.error(f"Unexpected error: {e}")
+        log_error(logger, e, "place_limit_order unexpected error")
         raise
 
 def cancel_limit_order(symbol, order_id):
@@ -156,9 +171,14 @@ def cancel_limit_order(symbol, order_id):
     """
     # Validate inputs
     if not validate_symbol(symbol):
-        raise ValueError(f"Invalid symbol: {symbol}")
+        error = InvalidSymbolError(f"Invalid symbol: {symbol}")
+        log_error(logger, error, "cancel_limit_order validation")
+        raise error
     
     try:
+        # Log the action
+        log_order_action(logger, "CANCEL_LIMIT_ORDER", symbol, None, None, order_id=order_id)
+        
         # Initialize Binance client
         client = Client(api_key, api_secret)
         
@@ -168,14 +188,15 @@ def cancel_limit_order(symbol, order_id):
             orderId=order_id
         )
         
-        logging.info(f"Limit order cancelled: {result}")
+        logger.info(f"Limit order cancelled successfully: {result}")
         return result
         
     except BinanceAPIException as e:
-        logging.error(f"Binance API error: {e}")
-        raise
+        custom_error = handle_binance_exception(e)
+        log_error(logger, custom_error, "cancel_limit_order API call")
+        raise custom_error
     except Exception as e:
-        logging.error(f"Unexpected error: {e}")
+        log_error(logger, e, "cancel_limit_order unexpected error")
         raise
 
 def main():
@@ -195,7 +216,9 @@ def main():
         result = place_limit_order(symbol, quantity, price, side)
         print(f"Order placed successfully: {result}")
     except Exception as e:
-        print(f"Error placing order: {e}")
+        error_msg = format_error_message(e)
+        print(f"Error placing order: {error_msg}")
+        logger.error(f"CLI error: {error_msg}")
         sys.exit(1)
 
 if __name__ == "__main__":
