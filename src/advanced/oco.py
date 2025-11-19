@@ -9,11 +9,17 @@ When one order is executed, the other is automatically canceled.
 """
 
 import os
+import sys
+# Add the src directory to the Python path
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+
 from dotenv import load_dotenv
+from binance.client import Client
+from binance.exceptions import BinanceAPIException
 
 # Import our custom utilities
 from utils.logger import setup_logger, log_order_action, log_error
-from utils.errors import handle_binance_exception, InvalidSymbolError, InvalidQuantityError, InvalidPriceError
+from utils.errors import handle_binance_exception, format_error_message, InvalidSymbolError, InvalidQuantityError, InvalidPriceError
 
 # Load environment variables
 load_dotenv()
@@ -81,7 +87,7 @@ def validate_price(price):
     except (ValueError, TypeError):
         return False
 
-def place_oco_order(symbol, quantity, limit_price, stop_price, stop_limit_price):
+def place_oco_order(symbol, quantity, limit_price, stop_price, stop_limit_price, side):
     """
     Place an OCO order on Binance.
     
@@ -91,6 +97,7 @@ def place_oco_order(symbol, quantity, limit_price, stop_price, stop_limit_price)
         limit_price (float): Take profit price
         stop_price (float): Stop loss trigger price
         stop_limit_price (float): Stop loss limit price
+        side (str): 'BUY' or 'SELL'
         
     Returns:
         dict: Order response from Binance API
@@ -123,23 +130,43 @@ def place_oco_order(symbol, quantity, limit_price, stop_price, stop_limit_price)
     
     try:
         # Log the action
-        log_order_action(logger, "PLACE_OCO_ORDER", symbol, quantity, None, 
+        log_order_action(logger, "PLACE_OCO_ORDER", symbol, quantity, side, 
                         price=f"limit:{limit_price},stop:{stop_price},stop_limit:{stop_limit_price}")
         
-        # Implementation will go here
-        # This is a placeholder for the actual implementation
-        result = {
-            "symbol": symbol,
-            "quantity": quantity,
-            "limit_price": limit_price,
-            "stop_price": stop_price,
-            "stop_limit_price": stop_limit_price,
-            "status": "ORDER_PLACED"
-        }
+        # Initialize Binance client
+        client = Client(api_key, api_secret)
         
-        logger.info(f"OCO order placed successfully: {result}")
-        return result
+        # Place OCO order using the correct method
+        if side.upper() == 'BUY':
+            # For buy orders, we're trying to enter a position
+            # Stop price should be higher than limit price
+            order = client.order_oco_buy(
+                symbol=symbol,
+                quantity=float(quantity),
+                price=str(limit_price),
+                stopPrice=str(stop_price),
+                stopLimitPrice=str(stop_limit_price),
+                stopLimitTimeInForce='GTC'
+            )
+        else:
+            # For sell orders, we're trying to exit a position
+            # Stop price should be lower than limit price
+            order = client.order_oco_sell(
+                symbol=symbol,
+                quantity=float(quantity),
+                price=str(limit_price),
+                stopPrice=str(stop_price),
+                stopLimitPrice=str(stop_limit_price),
+                stopLimitTimeInForce='GTC'
+            )
         
+        logger.info(f"OCO order placed successfully: {order}")
+        return order
+        
+    except BinanceAPIException as e:
+        custom_error = handle_binance_exception(e)
+        log_error(logger, custom_error, "place_oco_order API call")
+        raise custom_error
     except Exception as e:
         log_error(logger, e, "place_oco_order unexpected error")
         raise
@@ -165,21 +192,93 @@ def cancel_oco_order(symbol, order_list_id):
         # Log the action
         log_order_action(logger, "CANCEL_OCO_ORDER", symbol, None, None, order_id=order_list_id)
         
-        # Implementation will go here
-        # This is a placeholder for the actual implementation
-        result = {
-            "symbol": symbol,
-            "order_list_id": order_list_id,
-            "status": "ORDER_CANCELLED"
-        }
+        # Initialize Binance client
+        client = Client(api_key, api_secret)
+        
+        # Cancel OCO order
+        result = client.cancel_margin_oco_order(
+            symbol=symbol,
+            orderListId=order_list_id
+        )
         
         logger.info(f"OCO order cancelled successfully: {result}")
         return result
         
+    except BinanceAPIException as e:
+        custom_error = handle_binance_exception(e)
+        log_error(logger, custom_error, "cancel_oco_order API call")
+        raise custom_error
     except Exception as e:
         log_error(logger, e, "cancel_oco_order unexpected error")
         raise
 
+def get_oco_order_status(symbol, order_list_id):
+    """
+    Get the status of an OCO order.
+    
+    Args:
+        symbol (str): Trading pair symbol
+        order_list_id (int): Order list ID
+        
+    Returns:
+        dict: Order status information
+    """
+    # Validate inputs
+    if not validate_symbol(symbol):
+        error = InvalidSymbolError(f"Invalid symbol: {symbol}")
+        log_error(logger, error, "get_oco_order_status validation")
+        raise error
+    
+    try:
+        # Log the action
+        log_order_action(logger, "GET_OCO_ORDER_STATUS", symbol, None, None, order_id=order_list_id)
+        
+        # Initialize Binance client
+        client = Client(api_key, api_secret)
+        
+        # Get OCO order status
+        result = client.get_margin_oco_order(
+            symbol=symbol,
+            orderListId=order_list_id
+        )
+        
+        logger.info(f"OCO order status retrieved: {result}")
+        return result
+        
+    except BinanceAPIException as e:
+        custom_error = handle_binance_exception(e)
+        log_error(logger, custom_error, "get_oco_order_status API call")
+        raise custom_error
+    except Exception as e:
+        log_error(logger, e, "get_oco_order_status unexpected error")
+        raise
+
+def main():
+    """Main function to handle CLI usage."""
+    if len(sys.argv) != 7:
+        print("Usage: python src/advanced/oco.py <symbol> <side> <quantity> <limit_price> <stop_price> <stop_limit_price>")
+        print("Example: python src/advanced/oco.py BTCUSDT SELL 0.01 50000 45000 44900")
+        sys.exit(1)
+    
+    symbol = sys.argv[1]
+    side = sys.argv[2]
+    quantity = sys.argv[3]
+    limit_price = sys.argv[4]
+    stop_price = sys.argv[5]
+    stop_limit_price = sys.argv[6]
+    
+    try:
+        print(f"Placing OCO order: {side} {quantity} {symbol}")
+        print(f"  Limit order at {limit_price}")
+        print(f"  Stop order at {stop_price} with limit {stop_limit_price}")
+        
+        result = place_oco_order(symbol, quantity, limit_price, stop_price, stop_limit_price, side)
+        print(f"OCO order placed successfully: {result}")
+    except Exception as e:
+        error_msg = format_error_message(e)
+        print(f"Error placing OCO order: {error_msg}")
+        logger.error(f"CLI error: {error_msg}")
+        sys.exit(1)
+
 if __name__ == "__main__":
-    # Example usage
-    print("OCO Orders Module")
+    main()
