@@ -14,6 +14,7 @@ surjy_binance_bot/
 │       └── twap.py
 ├── bot.log
 ├── report.pdf
+├── requirements.txt
 ├── .env
 └── .gitignore
 ```
@@ -21,9 +22,11 @@ surjy_binance_bot/
 ## Setup Instructions
 
 1. Clone the repository
-2. Install required dependencies: `pip install python-binance`
+2. Install required dependencies: `pip install -r requirements.txt`
 3. Add your Binance API keys to the `.env` file
-4. Run the bot: `python src/market_orders.py`
+4. Run the bot:
+   - Market orders: `python src/market_orders.py BTCUSDT BUY 0.01`
+   - Limit orders: `python src/limit_orders.py BTCUSDT BUY 0.01 50000`
 
 ## Security Note
 
