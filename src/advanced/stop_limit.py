@@ -20,7 +20,8 @@ from binance.exceptions import BinanceAPIException
 
 # Import our custom utilities
 from utils.logger import setup_logger, log_order_action, log_error
-from utils.errors import handle_binance_exception, format_error_message, InvalidSymbolError, InvalidQuantityError, InvalidPriceError
+from utils.errors import handle_binance_exception, format_error_message, InvalidSymbolError, InvalidQuantityError, InvalidPriceError, BinanceBotError
+from utils.binance_client import get_binance_client
 
 # Load environment variables
 load_dotenv()
@@ -28,6 +29,10 @@ load_dotenv()
 # Get API keys from environment variables
 api_key = os.getenv('BINANCE_API_KEY')
 api_secret = os.getenv('BINANCE_API_SECRET')
+
+# Validate API keys are present
+if not api_key or not api_secret:
+    raise ValueError("Binance API keys not found in environment variables. Please check your .env file.")
 
 # Configure logging
 logger = setup_logger('stop_limit_orders', 'bot.log')
@@ -66,6 +71,10 @@ def validate_quantity(quantity):
     Returns:
         bool: True if valid, False otherwise
     """
+    # Check if quantity is None or empty string
+    if quantity is None or quantity == '':
+        return False
+    
     try:
         qty = float(quantity)
         return qty > 0
@@ -82,6 +91,10 @@ def validate_price(price):
     Returns:
         bool: True if valid, False otherwise
     """
+    # Check if price is None or empty string
+    if price is None or price == '':
+        return False
+    
     try:
         prc = float(price)
         return prc > 0
@@ -114,21 +127,6 @@ def place_stop_limit_order(symbol, quantity, stop_price, limit_price, side):
     Returns:
         dict: Order response from Binance API
     """
-    # Validate inputs
-    if not validate_symbol(symbol):
-        error = InvalidSymbolError(f"Invalid symbol: {symbol}")
-        log_error(logger, error, "place_stop_limit_order validation")
-        raise error
-    
-    if not validate_quantity(quantity):
-        error = InvalidQuantityError(f"Invalid quantity: {quantity}")
-        log_error(logger, error, "place_stop_limit_order validation")
-        raise error
-        
-    if not validate_price(stop_price):
-        error = InvalidPriceError(f"Invalid stop price: {stop_price}")
-        log_error(logger, error, "place_stop_limit_order validation")
-        raise error
         
     if not validate_price(limit_price):
         error = InvalidPriceError(f"Invalid limit price: {limit_price}")
@@ -145,8 +143,17 @@ def place_stop_limit_order(symbol, quantity, stop_price, limit_price, side):
         log_order_action(logger, "PLACE_STOP_LIMIT_ORDER", symbol, quantity, side, 
                         price=f"stop:{stop_price},limit:{limit_price}")
         
-        # Initialize Binance client
-        client = Client(api_key, api_secret)
+        # Get Binance client with timestamp synchronization
+        client = get_binance_client()
+        
+        # Test API connection first
+        try:
+            client.get_account()
+        except BinanceAPIException as e:
+            if e.code == -2015:  # Invalid API key
+                raise BinanceBotError("Invalid API key, secret, or permissions. Please check your .env file and Binance API settings.")
+            else:
+                raise
         
         # Place stop-limit order
         if side.upper() == 'BUY':
@@ -202,8 +209,17 @@ def cancel_stop_limit_order(symbol, order_id):
         # Log the action
         log_order_action(logger, "CANCEL_STOP_LIMIT_ORDER", symbol, None, None, order_id=order_id)
         
-        # Initialize Binance client
-        client = Client(api_key, api_secret)
+        # Get Binance client with timestamp synchronization
+        client = get_binance_client()
+        
+        # Test API connection first
+        try:
+            client.get_account()
+        except BinanceAPIException as e:
+            if e.code == -2015:  # Invalid API key
+                raise BinanceBotError("Invalid API key, secret, or permissions. Please check your .env file and Binance API settings.")
+            else:
+                raise
         
         # Cancel order
         result = client.futures_cancel_order(

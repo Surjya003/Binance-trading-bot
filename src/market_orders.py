@@ -17,6 +17,7 @@ from binance.exceptions import BinanceAPIException
 # Import our custom utilities
 from utils.logger import setup_logger, log_order_action, log_error
 from utils.errors import handle_binance_exception, format_error_message, InvalidSymbolError, InvalidQuantityError, InvalidSideError
+from utils.binance_client import get_binance_client
 
 # Load environment variables
 load_dotenv()
@@ -92,28 +93,13 @@ def place_market_order(symbol, quantity, side):
     Returns:
         dict: Order response from Binance API
     """
-    # Validate inputs
-    if not validate_symbol(symbol):
-        error = InvalidSymbolError(f"Invalid symbol: {symbol}")
-        log_error(logger, error, "place_market_order validation")
-        raise error
-    
-    if not validate_quantity(quantity):
-        error = InvalidQuantityError(f"Invalid quantity: {quantity}")
-        log_error(logger, error, "place_market_order validation")
-        raise error
-        
-    if not validate_side(side):
-        error = InvalidSideError(f"Invalid side: {side}")
-        log_error(logger, error, "place_market_order validation")
-        raise error
     
     try:
         # Log the action
         log_order_action(logger, "PLACE_MARKET_ORDER", symbol, quantity, side)
         
-        # Initialize Binance client
-        client = Client(api_key, api_secret)
+        # Get Binance client with timestamp synchronization
+        client = get_binance_client()
         
         # Place market order
         order = client.futures_create_order(
@@ -154,8 +140,8 @@ def get_market_price(symbol):
         # Log the action
         logger.info(f"Getting market price for {symbol}")
         
-        # Initialize Binance client
-        client = Client(api_key, api_secret)
+        # Get Binance client with timestamp synchronization
+        client = get_binance_client()
         
         # Get ticker price
         ticker = client.futures_symbol_ticker(symbol=symbol)

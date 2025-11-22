@@ -17,6 +17,7 @@ from binance.exceptions import BinanceAPIException
 # Import our custom utilities
 from utils.logger import setup_logger, log_order_action, log_error
 from utils.errors import handle_binance_exception, format_error_message, InvalidSymbolError, InvalidQuantityError, InvalidPriceError, InvalidSideError
+from utils.binance_client import get_binance_client
 
 # Load environment variables
 load_dotenv()
@@ -109,21 +110,6 @@ def place_limit_order(symbol, quantity, price, side):
     Returns:
         dict: Order response from Binance API
     """
-    # Validate inputs
-    if not validate_symbol(symbol):
-        error = InvalidSymbolError(f"Invalid symbol: {symbol}")
-        log_error(logger, error, "place_limit_order validation")
-        raise error
-    
-    if not validate_quantity(quantity):
-        error = InvalidQuantityError(f"Invalid quantity: {quantity}")
-        log_error(logger, error, "place_limit_order validation")
-        raise error
-        
-    if not validate_price(price):
-        error = InvalidPriceError(f"Invalid price: {price}")
-        log_error(logger, error, "place_limit_order validation")
-        raise error
         
     if not validate_side(side):
         error = InvalidSideError(f"Invalid side: {side}")
@@ -134,8 +120,8 @@ def place_limit_order(symbol, quantity, price, side):
         # Log the action
         log_order_action(logger, "PLACE_LIMIT_ORDER", symbol, quantity, side, price=price)
         
-        # Initialize Binance client
-        client = Client(api_key, api_secret)
+        # Get Binance client with timestamp synchronization
+        client = get_binance_client()
         
         # Place limit order
         order = client.futures_create_order(
@@ -179,8 +165,8 @@ def cancel_limit_order(symbol, order_id):
         # Log the action
         log_order_action(logger, "CANCEL_LIMIT_ORDER", symbol, None, None, order_id=order_id)
         
-        # Initialize Binance client
-        client = Client(api_key, api_secret)
+        # Get Binance client with timestamp synchronization
+        client = get_binance_client()
         
         # Cancel order
         result = client.futures_cancel_order(

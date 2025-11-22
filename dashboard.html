@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Binance Trading Bot Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root {
+            --bg-dark: #1e293b;
+            --bg-darker: #0f172a;
+            --bg-card: rgba(30, 41, 59, 0.7);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --sidebar-width: 80px;
+            --topbar-height: 60px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-darker);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar Styles */
+        .sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--bg-dark);
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-color);
+            padding: 20px 0;
+            transition: all 0.3s ease;
+        }
+
+        .logo {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px 0 30px;
+        }
+
+        .logo i {
+            font-size: 28px;
+            color: var(--accent-green);
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px 0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .nav-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-item.active {
+            border-left: 3px solid var(--accent-green);
+        }
+
+        .nav-item i {
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+
+        .nav-item span {
+            font-size: 12px;
+        }
+
+        /* Main Content Styles */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Top Bar Styles */
+        .top-bar {
+            height: var(--topbar-height);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .page-title h1 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background-color: var(--accent-green);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        /* Dashboard Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: auto 1fr auto;
+            gap: 20px;
+            padding: 20px;
+            height: calc(100vh - var(--topbar-height) - 40px);
+            overflow: auto;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-title {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .positive {
+            color: var(--accent-green);
+        }
+
+        .negative {
+            color: var(--accent-red);
+        }
+
+        /* Chart Container */
+        .chart-container {
+            grid-column: 1 / 4;
+            grid-row: 2;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .chart-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .chart-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chart-actions button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .chart-wrapper {
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* Terminal */
+        .terminal {
+            grid-column: 4;
+            grid-row: 1 / 3;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .terminal-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .terminal-actions button {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        .terminal-body {
+            flex: 1;
+            background-color: var(--bg-darker);
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .log-entry {
+            display: flex;
+        }
+
+        .timestamp {
+            color: var(--text-secondary);
+            margin-right: 10px;
+            min-width: 80px;
+        }
+
+        .log-info { color: #3b82f6; }
+        .log-warning { color: #f59e0b; }
+        .log-error { color: var(--accent-red); }
+        .log-success { color: var(--accent-green); }
+
+        /* Control Panel */
+        .control-panel {
+            grid-column: 1 / 4;
+            display: flex;
+            gap: 20px;
+        }
+
+        .manual-control {
+            flex: 1;
+        }
+
+        .control-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-buy {
+            background-color: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+            border: 1px solid var(--accent-green);
+        }
+
+        .btn-buy:hover {
+            background-color: rgba(16, 185, 129, 0.25);
+        }
+
+        .btn-sell {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+            border: 1px solid var(--accent-red);
+        }
+
+        .btn-sell:hover {
+            background-color: rgba(239, 68, 68, 0.25);
+        }
+
+        .strategy-selector {
+            flex: 1;
+        }
+
+        .strategy-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .strategy-option {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .strategy-option.active {
+            border: 1px solid var(--accent-green);
+        }
+
+        .strategy-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background: rgba(16, 185, 129, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+        }
+
+        .strategy-details {
+            flex: 1;
+        }
+
+        .strategy-name {
+            font-weight: 600;
+            margin-bottom: 3px;
+        }
+
+        .strategy-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1200px) {
+            .dashboard-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            
+            .terminal {
+                grid-column: 3;
+            }
+            
+            .control-panel {
+                grid-column: 1 / 3;
+            }
+        }
+
+        @media (max-width: 992px) {
+            .dashboard-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .chart-container {
+                grid-column: 1 / 3;
+            }
+            
+            .terminal {
+                grid-column: 1 / 3;
+                grid-row: 3;
+            }
+            
+            .control-panel {
+                grid-column: 1 / 3;
+                grid-row: 4;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .chart-container, .terminal, .control-panel {
+                grid-column: 1;
+            }
+            
+            .sidebar {
+                width: 60px;
+            }
+            
+            .nav-item span {
+                display: none;
+            }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="logo">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <div class="nav-item active">
+                <i class="fas fa-home"></i>
+                <span>Dashboard</span>
+            </div>
+            <div class="nav-item">
+                <i class="fas fa-robot"></i>
+                <span>Bot</span>
+            </div>
+            <div class="nav-item">
+                <i class="fas fa-cog"></i>
+                <span>Settings</span>
+            </div>
+            <div class="nav-item">
+                <i class="fas fa-chart-bar"></i>
+                <span>Reports</span>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Cryptocurrency Trading Dashboard</h1>
+                </div>
+                <div class="user-info">
+                    <div class="user-avatar">SB</div>
+                </div>
+            </div>
+
+            <!-- Dashboard Grid -->
+            <div class="dashboard-grid">
+                <!-- Stat Cards -->
+                <div class="card stat-card">
+                    <div class="stat-title">Total Balance</div>
+                    <div class="stat-value">$12,450.75</div>
+                </div>
+                
+                <div class="card stat-card">
+                    <div class="stat-title">Unrealized PnL</div>
+                    <div class="stat-value positive">+$1,240.50</div>
+                </div>
+                
+                <div class="card stat-card">
+                    <div class="stat-title">Active Grids</div>
+                    <div class="stat-value">3</div>
+                </div>
+                
+                <div class="card stat-card">
+                    <div class="stat-title">24h Change</div>
+                    <div class="stat-value positive">+2.4%</div>
+                </div>
+
+                <!-- Chart Container -->
+                <div class="card chart-container">
+                    <div class="chart-header">
+                        <div class="chart-title">BTC/USDT - 1H</div>
+                        <div class="chart-actions">
+                            <button>1H</button>
+                            <button>4H</button>
+                            <button class="active">1D</button>
+                            <button>1W</button>
+                        </div>
+                    </div>
+                    <div class="chart-wrapper" id="chart"></div>
+                </div>
+
+                <!-- Terminal -->
+                <div class="card terminal">
+                    <div class="terminal-header">
+                        <div class="terminal-title">Bot Terminal</div>
+                        <div class="terminal-actions">
+                            <button id="clearLogs"><i class="fas fa-trash-alt"></i></button>
+                        </div>
+                    </div>
+                    <div class="terminal-body" id="terminalLog">
+                        <div class="log-entry">
+                            <div class="timestamp">09:30:15</div>
+                            <div class="log-info">[INFO]</div>
+                            <div>Bot initialized successfully</div>
+                        </div>
+                        <div class="log-entry">
+                            <div class="timestamp">09:30:16</div>
+                            <div class="log-success">[START]</div>
+                            <div>Grid strategy activated for BTC/USDT</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Control Panel -->
+                <div class="card control-panel">
+                    <div class="manual-control">
+                        <div class="control-title">Manual Control</div>
+                        <div class="control-buttons">
+                            <button class="btn btn-buy" id="buyButton">
+                                <i class="fas fa-arrow-up"></i> BUY
+                            </button>
+                            <button class="btn btn-sell" id="sellButton">
+                                <i class="fas fa-arrow-down"></i> SELL
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="strategy-selector">
+                        <div class="control-title">Active Strategy</div>
+                        <div class="strategy-options">
+                            <div class="strategy-option active">
+                                <div class="strategy-icon">
+                                    <i class="fas fa-th"></i>
+                                </div>
+                                <div class="strategy-details">
+                                    <div class="strategy-name">Grid Trading</div>
+                                    <div class="strategy-desc">Active • 3 grids running</div>
+                                </div>
+                            </div>
+                            <div class="strategy-option">
+                                <div class="strategy-icon">
+                                    <i class="fas fa-clock"></i>
+                                </div>
+                                <div class="strategy-details">
+                                    <div class="strategy-name">TWAP</div>
+                                    <div class="strategy-desc">Inactive • Split orders over time</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize chart
+        const chartContainer = document.getElementById('chart');
+        const chart = LightweightCharts.createChart(chartContainer, {
+            width: chartContainer.clientWidth,
+            height: chartContainer.clientHeight,
+            layout: {
+                backgroundColor: 'transparent',
+                textColor: '#94a3b8',
+            },
+            grid: {
+                vertLines: {
+                    color: 'rgba(255, 255, 255, 0.05)',
+                },
+                horzLines: {
+                    color: 'rgba(255, 255, 255, 0.05)',
+                },
+            },
+            timeScale: {
+                borderColor: 'rgba(255, 255, 255, 0.1)',
+            },
+            rightPriceScale: {
+                borderColor: 'rgba(255, 255, 255, 0.1)',
+            },
+            crosshair: {
+                mode: LightweightCharts.CrosshairMode.Normal,
+            },
+        });
+
+        // Generate mock candlestick data
+        function generateMockData() {
+            const data = [];
+            const now = Date.now();
+            let price = 65000;
+            
+            for (let i = 0; i < 100; i++) {
+                const time = new Date(now - (100 - i) * 60 * 60 * 1000);
+                const volatility = Math.random() * 1000;
+                const open = price;
+                const close = open + (Math.random() - 0.5) * volatility;
+                const high = Math.max(open, close) + Math.random() * 500;
+                const low = Math.min(open, close) - Math.random() * 500;
+                
+                data.push({
+                    time: time.getTime() / 1000,
+                    open: open,
+                    high: high,
+                    low: low,
+                    close: close,
+                });
+                
+                price = close;
+            }
+            
+            return data;
+        }
+
+        // Add candlestick series
+        const candlestickSeries = chart.addCandlestickSeries({
+            upColor: '#10b981',
+            downColor: '#ef4444',
+            borderUpColor: '#10b981',
+            borderDownColor: '#ef4444',
+            wickUpColor: '#10b981',
+            wickDownColor: '#ef4444',
+        });
+
+        // Set initial data
+        const mockData = generateMockData();
+        candlestickSeries.setData(mockData);
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            chart.applyOptions({
+                width: chartContainer.clientWidth,
+                height: chartContainer.clientHeight,
+            });
+        });
+
+        // Terminal functionality
+        const terminalLog = document.getElementById('terminalLog');
+        const clearLogsBtn = document.getElementById('clearLogs');
+        
+        // Mock log messages
+        const logMessages = [
+            "[INFO] Monitoring BTC/USDT order book",
+            "[BUY] Executed grid buy order at 64,850 USDT",
+            "[INFO] Calculating next grid level",
+            "[SUCCESS] TWAP order filled - 0.02 BTC at 64,920 USDT",
+            "[WARNING] High volatility detected in market",
+            "[INFO] Updating grid strategy parameters",
+            "[SELL] Executed grid sell order at 65,200 USDT",
+            "[INFO] Checking wallet balances",
+            "[ERROR] API timeout - retrying connection",
+            "[SUCCESS] Connection restored",
+            "[INFO] Analyzing market trends",
+            "[BUY] Placing limit order for 0.05 BTC",
+            "[INFO] Grid level adjusted based on volatility",
+            "[SUCCESS] Order executed successfully"
+        ];
+        
+        // Add log entry to terminal
+        function addLogEntry(message) {
+            const now = new Date();
+            const timestamp = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            
+            const timestampEl = document.createElement('div');
+            timestampEl.className = 'timestamp';
+            timestampEl.textContent = timestamp;
+            
+            const messageEl = document.createElement('div');
+            
+            if (message.includes('[INFO]')) {
+                messageEl.className = 'log-info';
+            } else if (message.includes('[WARNING]')) {
+                messageEl.className = 'log-warning';
+            } else if (message.includes('[ERROR]')) {
+                messageEl.className = 'log-error';
+            } else if (message.includes('[SUCCESS]') || message.includes('[BUY]') || message.includes('[SELL]')) {
+                messageEl.className = 'log-success';
+            }
+            
+            messageEl.textContent = message;
+            
+            logEntry.appendChild(timestampEl);
+            logEntry.appendChild(messageEl);
+            terminalLog.appendChild(logEntry);
+            
+            // Auto-scroll to bottom
+            terminalLog.scrollTop = terminalLog.scrollHeight;
+        }
+        
+        // Simulate live logs
+        function simulateLiveLogs() {
+            const randomMessage = logMessages[Math.floor(Math.random() * logMessages.length)];
+            addLogEntry(randomMessage);
+        }
+        
+        // Clear logs
+        clearLogsBtn.addEventListener('click', () => {
+            terminalLog.innerHTML = '';
+        });
+        
+        // Manual control buttons
+        const buyButton = document.getElementById('buyButton');
+        const sellButton = document.getElementById('sellButton');
+        
+        buyButton.addEventListener('click', () => {
+            addLogEntry("[MANUAL] BUY order initiated");
+            setTimeout(() => {
+                addLogEntry("[SUCCESS] Manual BUY order executed");
+            }, 1000);
+        });
+        
+        sellButton.addEventListener('click', () => {
+            addLogEntry("[MANUAL] SELL order initiated");
+            setTimeout(() => {
+                addLogEntry("[SUCCESS] Manual SELL order executed");
+            }, 1000);
+        });
+        
+        // Strategy selector
+        const strategyOptions = document.querySelectorAll('.strategy-option');
+        strategyOptions.forEach(option => {
+            option.addEventListener('click', () => {
+                strategyOptions.forEach(opt => opt.classList.remove('active'));
+                option.classList.add('active');
+                const strategyName = option.querySelector('.strategy-name').textContent;
+                addLogEntry(`[INFO] Switched to ${strategyName} strategy`);
+            });
+        });
+        
+        // Start simulating logs
+        setInterval(simulateLiveLogs, 2000);
+        
+        // Add initial logs
+        setTimeout(() => {
+            addLogEntry("[INFO] Market analysis complete");
+            addLogEntry("[INFO] Grid levels set: 64,500 / 64,750 / 65,000 / 65,250 / 65,500");
+        }, 1000);
+    </script>
+</body>
+</html>
